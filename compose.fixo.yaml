@@ -1,0 +1,5 @@
+services:
+  worker:
+    # Fixar três réplicas na primeira execução do experimento.
+    scale: 3
+

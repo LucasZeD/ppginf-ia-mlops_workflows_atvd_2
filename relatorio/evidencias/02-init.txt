@@ -1,0 +1,7 @@
+airflow-init-1  | Performing upgrade to the metadata database postgresql+psycopg2://airflow:***@postgres/airflow
+airflow-init-1  | Database migrating done!
+airflow-init-1  | User "airflow" created with role "Admin"
+airflow-init-1  | 2.10.5
+airflow-init-1  | Performing upgrade to the metadata database postgresql+psycopg2://airflow:***@postgres/airflow
+airflow-init-1  | Database migrating done!
+airflow-init-1  | 2.10.5

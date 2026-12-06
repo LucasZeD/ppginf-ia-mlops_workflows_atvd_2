@@ -1,0 +1,158 @@
+\documentclass[portuguese]{sbc2025}
+\usepackage{float}
+\usepackage{fancyvrb}
+\hypersetup{hidelinks}
+\graphicspath{{evidencias/}}
+\DefineVerbatimEnvironment{Comandos}{Verbatim}{fontsize=\small}
+\newcommand{\evidencia}[3][.98\linewidth]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=#1]{#2}
+    \caption{#3}
+  \end{figure}
+}
+
+\jtitle{PUC Minas — Pós-graduação em Engenharia de Inteligência Artificial e MLOps}
+\category{Orquestração de Workflows -- Relatório de atividade prática}
+\title[Atividade 02 — Airflow distribuído]{Atividade 02 — Airflow distribuído}
+\engtitle{Distributed Airflow with CeleryExecutor}
+\author[Lucas Zegrine Duarte]{%
+  \affil{\textbf{Lucas Zegrine Duarte} [PUC Minas |
+    \href{mailto:lucas.zegrine@gmail.com}{\textit{lucas.zegrine@gmail.com}}]}%
+}
+
+\begin{document}
+% Usar uma coluna para manter os comandos e os estados nas capturas legíveis.
+\onecolumn
+\fancyfoot[C]{\small\thepage}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyhead[L]{\footnotesize PUC Minas — Pós-graduação em Engenharia de Inteligência Artificial e MLOps}%
+  \fancyfoot[C]{\small\thepage}%
+}
+{\setlength{\parindent}{0pt}\maketitle}
+\begin{abstract-pt}
+O ensaio demonstra a coleta paralela de usuários, produtos e carrinhos da FakeStore API em um ambiente Airflow com CeleryExecutor. O roteiro descreve a montagem dos serviços, o ajuste manual de réplicas e a política de escala baseada nos estados das tarefas. No pico, cinco execuções concorrentes concluíram as 25 tarefas com sucesso.
+\end{abstract-pt}
+\begin{abstract-en}
+This tutorial reproduces parallel data ingestion from the FakeStore API with Airflow and CeleryExecutor. It covers service startup, manual worker scaling, and automatic scaling based on task states. All 25 tasks across five concurrent DAG runs succeeded.
+\end{abstract-en}
+
+\section{Preparar e iniciar os serviços}
+Executar os comandos na raiz da atividade com o Docker Desktop em modo Linux, Docker Compose V2 e Python 3. Iniciar primeiro o PostgreSQL, que persiste metadados e dados, e o Redis, que recebe as mensagens destinadas aos workers. A opção \verb|--wait| aguarda os testes de saúde dos dois serviços.
+
+\begin{Comandos}
+docker compose up -d --wait postgres redis
+docker compose up airflow-init
+docker compose up -d --no-deps airflow-webserver airflow-scheduler flower
+docker compose ps
+\end{Comandos}
+
+Aguardar a conclusão de \texttt{airflow-init}, responsável pelas migrações e pela conta local \texttt{airflow} / \texttt{airflow}. O scheduler identifica tarefas prontas e as encaminha ao executor. O webserver apresenta o estado da DAG e o Flower acompanha os workers Celery. Abrir o \href{http://localhost:8082}{Airflow na porta 8082} e o \href{http://localhost:5555}{Flower na porta 5555}. A porta 8082 foi usada porque a 8080 estava ocupada no ensaio.
+
+\evidencia[.91\linewidth]{terminal-servicos.png}{Recortes da saída do Docker Compose. Conferir \texttt{healthy} no PostgreSQL e Redis, a conclusão da migração e os serviços do Airflow em execução.}
+
+\clearpage
+\section{Entender a DAG e validar com três workers}
+Consultar \verb|dags/marketplace.py|. A tarefa \verb|preparar_banco| cria a tabela \verb|marketplace.captura| antes de liberar três chamadas independentes a \verb|capturar|, uma por rota da FakeStore API. O corpo de cada resposta é gravado em JSONB. A chave composta de recurso, execução e ID permite atualizar a linha correspondente se a mesma tarefa for repetida. Cada captura retorna apenas o recurso e a contagem via XCom. A tarefa \verb|resumir| usa esses três retornos e aguarda a conclusão das capturas.
+
+A DAG foi agendada para 06h no fuso \verb|America/Sao_Paulo|, com \verb|catchup=False|. Para validar sob demanda, iniciar a configuração fixa, conferir a importação, ativar a DAG e disparar uma execução com identificador conhecido.
+
+\begin{Comandos}
+docker compose -f compose.yaml -f compose.fixo.yaml up -d --no-deps worker
+docker compose exec -T airflow-scheduler airflow dags list-import-errors
+docker compose exec -T airflow-scheduler airflow dags unpause marketplace
+docker compose exec -T airflow-scheduler airflow dags trigger marketplace -r validacao_fixa
+\end{Comandos}
+
+O complemento \verb|compose.fixo.yaml| define três réplicas. Cada worker Celery tem um slot. No Flower, conferir os três workers com estado \textit{Online}. No Airflow, selecionar \texttt{marketplace}, abrir \verb|validacao_fixa| e selecionar \textbf{Graph}. Após a execução, o banco de metadados mostrou as três capturas iniciadas no mesmo segundo, em hostnames distintos, com horários de execução sobrepostos.
+
+\evidencia{flower-3.png}{Flower após a execução fixa. Os três workers estão online.}
+\evidencia[.91\linewidth]{terminal-paralelo.png}{Consulta aos metadados da execução fixa. Comparar as colunas \texttt{inicio}, \texttt{fim} e \texttt{hostname} das três capturas.}
+
+\clearpage
+\section{Parar e remover os workers fixos}
+Conferir o estado \texttt{success} de todas as tarefas da execução fixa antes de parar o serviço. O Graph também permite verificar que as três capturas partem do mesmo ponto e convergem em \verb|resumir|.
+
+\evidencia{graph-fixo.png}{Grafo de \texttt{validacao\_fixa}. Os cinco nós terminaram em \texttt{success}.}
+
+\begin{Comandos}
+docker compose stop worker
+docker compose ps -a worker
+docker compose rm -f worker
+docker compose ps -a worker
+\end{Comandos}
+
+O primeiro \texttt{ps} lista os contêineres parados e permite conferir o código de saída. Após \texttt{rm}, a segunda listagem exibe apenas o cabeçalho, indicando que o serviço ficou sem contêineres.
+
+\evidencia[.91\linewidth]{terminal-parada.png}{As três réplicas saíram com código zero. A listagem após a remoção está vazia.}
+
+\clearpage
+\section{Provisionar cinco workers e reduzir para dois}
+Usar apenas o \verb|compose.yaml| nesta etapa. A opção \verb|--scale| define a quantidade de réplicas do serviço \texttt{worker} e \verb|--no-deps| limita a operação a esse serviço.
+
+\begin{Comandos}
+docker compose up -d --no-deps --scale worker=5 worker
+docker compose ps
+\end{Comandos}
+
+Aguardar o Flower mostrar cinco workers \textit{Online}. Em seguida, reduzir o número de réplicas a dois e conferir o estado dos demais serviços.
+
+\begin{Comandos}
+docker compose up -d --no-deps --scale worker=2 worker
+docker compose ps
+\end{Comandos}
+
+\evidencia{flower-5.png}{Cinco workers online. As três réplicas removidas ainda aparecem como \textit{Offline} no histórico.}
+\evidencia[.91\linewidth]{terminal-manual.png}{A listagem passa de cinco para dois workers. O scheduler, o webserver, o Flower, o PostgreSQL e o Redis permanecem em execução.}
+
+\clearpage
+\section{Simular a demanda e acompanhar a escala automática}
+Iniciar com uma réplica e executar o controlador em um terminal. Em outro terminal, executar \verb|python scripts/pico.py| enquanto o controlador estiver ativo.
+
+\begin{Comandos}
+docker compose up -d --no-deps --scale worker=1 worker
+python scripts/autoscale.py
+\end{Comandos}
+
+O script de pico dispara cinco execuções por chamadas concorrentes à API do Airflow. Cada execução recebe \verb|atraso_segundos=20|, aplicado às três capturas antes da consulta à API de origem. O controlador consulta \verb|task_instance| no PostgreSQL a cada três segundos. Como cada worker tem um slot, a soma de tarefas \texttt{queued} e \texttt{running} determina a expansão, limitada a cinco réplicas. A capacidade retorna a um worker após 30 segundos sem tarefas nesses estados, em \texttt{scheduled} ou em \verb|up_for_retry|.
+
+A espera de ociosidade permite que o lote termine antes da redução. Se uma tarefa começar entre a leitura do estado e a parada de um worker, o SIGTERM inicia o encerramento normal do Celery e o Compose concede até cinco minutos para concluir o trabalho. As capturas têm limite de dois minutos.
+
+A política usa a demanda por tarefas porque uma captura pode esperar pela rede com pouco uso de CPU. O comprimento da fila do Redis indicaria o acúmulo, mas precisaria ser combinado com a quantidade de tarefas em execução para decidir a redução. Kubernetes com KEDA permitiria configurar réplicas declarativamente. Neste ensaio, o controlador atua diretamente sobre o serviço \texttt{worker} do Compose.
+
+\evidencia[.91\linewidth]{terminal-auto.png}{Log do ensaio de 6 de dezembro de 2026. A escala passou de um para três às 20h37min00s e de três para cinco às 20h37min04s, retornando a um às 20h38min55s.}
+
+\clearpage
+\section{Verificar as execuções do pico}
+Durante a expansão, a coluna \textit{Active} do Flower mostrou cinco tarefas distribuídas por cinco workers. Ao fim do lote, o script informou o estado de cada execução e de suas tarefas. As cinco execuções e as 25 tarefas terminaram em \texttt{success}. No Airflow, selecionar uma execução com prefixo \verb|pico_| e abrir o Graph para inspecionar o caminho completo.
+
+\evidencia{flower-pico.png}{Flower durante o pico, com uma tarefa ativa em cada um dos cinco workers online.}
+\evidencia{graph-pico.png}{Graph da primeira execução do lote. O painel à esquerda também exibe os resultados das demais execuções.}
+
+\clearpage
+\section{Conferir os dados persistidos}
+Consultar a área de ingestão no PostgreSQL e agrupar as linhas por execução e recurso.
+
+\begin{Comandos}
+docker compose exec postgres psql -U airflow -d airflow
+\end{Comandos}
+\begin{Comandos}
+SELECT run_id, recurso, count(*)
+FROM marketplace.captura
+GROUP BY run_id, recurso
+ORDER BY run_id, recurso;
+\end{Comandos}
+
+Comparar a contagem de cada grupo com a saída do ensaio. Foram persistidos 10 usuários, 20 produtos e 7 carrinhos por execução. O registro de estados por tarefa e a consulta com os totais por execução estão em \verb|relatorio/evidencias|. Aguardar a volta a uma réplica antes de encerrar o controlador com Ctrl+C.
+
+\evidencia[.91\linewidth]{terminal-dados.png}{Contagens por execução no PostgreSQL. As cinco linhas com prefixo \texttt{pico\_} correspondem às execuções concorrentes.}
+
+\section*{Referências}
+\begin{itemize}
+\item \href{https://fakestoreapi.com/docs}{FakeStore API. Documentação dos endpoints.}
+\item \href{https://airflow.apache.org/docs/apache-airflow/2.10.5/howto/docker-compose/index.html}{Apache Airflow 2.10.5. Running Airflow in Docker.}
+\item \href{https://docs.celeryq.dev/en/stable/userguide/workers.html}{Celery. Workers Guide, seção Stopping the worker.}
+\item \href{https://keda.sh/docs/2.18/scalers/redis-lists/}{KEDA. Redis Lists scaler.}
+\end{itemize}
+\end{document}

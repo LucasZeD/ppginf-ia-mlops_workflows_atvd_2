@@ -1,0 +1,11 @@
+Lote pico_20261206T233656_413354
+pico_20261206T233656_413354_3 queued
+pico_20261206T233656_413354_5 queued
+pico_20261206T233656_413354_2 queued
+pico_20261206T233656_413354_4 queued
+pico_20261206T233656_413354_1 queued
+pico_20261206T233656_413354_1 success | capturar_produtos=success, capturar_carrinhos=success, capturar_usuarios=success, resumir=success, preparar_banco=success
+pico_20261206T233656_413354_2 success | resumir=success, preparar_banco=success, capturar_carrinhos=success, capturar_produtos=success, capturar_usuarios=success
+pico_20261206T233656_413354_3 success | capturar_carrinhos=success, resumir=success, preparar_banco=success, capturar_usuarios=success, capturar_produtos=success
+pico_20261206T233656_413354_4 success | capturar_usuarios=success, capturar_produtos=success, capturar_carrinhos=success, resumir=success, preparar_banco=success
+pico_20261206T233656_413354_5 success | capturar_carrinhos=success, capturar_produtos=success, capturar_usuarios=success, preparar_banco=success, resumir=success

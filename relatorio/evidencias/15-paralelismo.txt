@@ -1,0 +1,9 @@
+      task_id       |    inicio    |     fim      |   hostname   |  state  
+--------------------+--------------+--------------+--------------+---------
+ preparar_banco     | 20:35:15.636 | 20:35:15.754 | 9f08cd0beafb | success
+ capturar_carrinhos | 20:35:16.292 | 20:35:16.860 | 540cefa6be9b | success
+ capturar_produtos  | 20:35:16.293 | 20:35:18.582 | 9f08cd0beafb | success
+ capturar_usuarios  | 20:35:16.361 | 20:35:16.851 | bc1ce093b63f | success
+ resumir            | 20:35:19.654 | 20:35:19.781 | bc1ce093b63f | success
+(5 rows)
+

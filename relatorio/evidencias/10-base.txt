@@ -1,0 +1,2 @@
+NAME                     IMAGE                   COMMAND                  SERVICE   CREATED          STATUS          PORTS
+airflow-atvd2-worker-1   apache/airflow:2.10.5   "/usr/bin/dumb-init …"   worker    19 seconds ago   Up 18 seconds   8080/tcp

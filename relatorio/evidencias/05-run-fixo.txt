@@ -1,0 +1,6 @@
+                run_id                |  state  
+--------------------------------------+---------
+ scheduled__2026-12-05T09:00:00+00:00 | success
+ validacao_fixa                       | success
+(2 rows)
+

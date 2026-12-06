@@ -1,0 +1,8 @@
+NAME                                IMAGE                   COMMAND                  SERVICE             CREATED              STATUS                   PORTS
+airflow-atvd2-airflow-scheduler-1   apache/airflow:2.10.5   "/usr/bin/dumb-init …"   airflow-scheduler   About a minute ago   Up About a minute        8080/tcp
+airflow-atvd2-airflow-webserver-1   apache/airflow:2.10.5   "/usr/bin/dumb-init …"   airflow-webserver   About a minute ago   Up About a minute        127.0.0.1:8082->8080/tcp
+airflow-atvd2-flower-1              apache/airflow:2.10.5   "/usr/bin/dumb-init …"   flower              About a minute ago   Up About a minute        127.0.0.1:5555->5555/tcp
+airflow-atvd2-postgres-1            postgres:16             "docker-entrypoint.s…"   postgres            2 minutes ago        Up 2 minutes (healthy)   5432/tcp
+airflow-atvd2-redis-1               redis:7-alpine          "docker-entrypoint.s…"   redis               2 minutes ago        Up 2 minutes (healthy)   6379/tcp
+airflow-atvd2-worker-1              apache/airflow:2.10.5   "/usr/bin/dumb-init …"   worker              17 seconds ago       Up 17 seconds            8080/tcp
+airflow-atvd2-worker-2              apache/airflow:2.10.5   "/usr/bin/dumb-init …"   worker              17 seconds ago       Up 17 seconds            8080/tcp

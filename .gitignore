@@ -1,0 +1,12 @@
+.env
+__pycache__/
+*.pyc
+
+# Artefatos intermediários da compilação LaTeX
+/relatorio/*.aux
+/relatorio/*.log
+/relatorio/*.out
+/relatorio/*.fls
+/relatorio/*.fdb_latexmk
+/relatorio/*.synctex.gz
+/relatorio/relatorio.pdf
