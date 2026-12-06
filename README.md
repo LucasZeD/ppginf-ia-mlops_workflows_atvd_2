@@ -71,6 +71,34 @@ Foram consideradas três alternativas.
 
 Consultar a [documentação do Airflow 2.10.5](https://airflow.apache.org/docs/apache-airflow/2.10.5/howto/docker-compose/index.html), o [guia de workers do Celery](https://docs.celeryq.dev/en/stable/userguide/workers.html) e o [scaler Redis Lists do KEDA](https://keda.sh/docs/2.18/scalers/redis-lists/).
 
+## Evidências de execução
+
+### DAG e workers fixos
+
+O Graph mostra as três capturas paralelas e as cinco tarefas concluídas com sucesso.
+
+![Graph da execução fixa do Airflow com todas as tarefas em success](relatorio/evidencias/graph-fixo.png)
+
+O Flower registrou os três workers da configuração fixa como online.
+
+![Flower com três workers online](relatorio/evidencias/flower-3.png)
+
+### Escala manual
+
+O terminal mostra cinco workers antes da redução e dois depois dela, com os serviços centrais em execução.
+
+![Docker Compose antes e depois da redução de cinco para dois workers](relatorio/evidencias/terminal-manual.png)
+
+### Escala automática
+
+Durante o pico, o Flower mostrou cinco workers online, cada um com uma tarefa ativa.
+
+![Flower com cinco workers online durante o pico](relatorio/evidencias/flower-pico.png)
+
+O log registra a expansão de um para cinco workers e a volta para um após o período de ociosidade.
+
+![Log do controlador com expansão de um para três, de três para cinco e redução de cinco para um worker](relatorio/evidencias/terminal-auto.png)
+
 As evidências do ensaio estão no [relatório em PDF](relatorio.pdf) e os registros originais em [relatorio/evidencias](relatorio/evidencias).
 
 ## Compilar o relatório
