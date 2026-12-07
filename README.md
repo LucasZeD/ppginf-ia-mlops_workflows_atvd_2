@@ -1,4 +1,4 @@
-# Atividade 02 — Airflow distribuído
+# Atividade 02 Airflow distribuído
 
 O pipeline consulta `/users`, `/products` e `/carts` da FakeStore API em três tarefas independentes. Cada captura grava o JSON no PostgreSQL com chave composta por recurso, execução e ID de origem. Uma nova tentativa da mesma execução atualiza os registros da mesma chave. O XCom transporta o nome do recurso e a contagem da captura.
 
